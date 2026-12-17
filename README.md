@@ -25,7 +25,36 @@ Xiaomi Redmi K40 Pro (haydn, M2012K11C) 专用内核，开启 Droidspaces 所需
 
 v7.6.0 其他要点：安装 rootfs 改为 jail 中解包且不执行（安全修复 GHSA-824j-738g-pfpx）；一批非特权容器加固（seccomp filter 强制、:ro bind 全树只读等）。升级 Droidspaces 后需重启一次，且 `pactl load-module` 在容器内已被禁用。
 
-> 待真机验证：刷新内核后，非特权容器创建与 `setfacl` 在 bind mount 目录上的生效情况需在 v7.6.0 上确认。
+### 真机验证结果（v7.6.0，run 50059765432 内核）
+
+Droidspaces v7.6.0 **Check Requirements 全部 MUST HAVE [✓]**，其中 **Sandboxing (user namespaces) [✓]** —— `CONFIG_USER_NS=y` 生效，非特权容器可用。
+
+其余 [✗] 项均为预期内：
+
+| 检查项 | 原因 | 处置 |
+|--------|------|------|
+| Owner-mapped bind mounts | 检查器要求内核原生 idmapped mounts（5.12+，ext4 需 `FS_ALLOW_IDMAP`），haydn 为 5.4 GKI 无此特性；backport 需动 fs 核心代码，kABI 风险过高 | 走 v7.6.0 官方 fallback：BusyBox idshift + ACL（已开 `TMPFS_XATTR`/`TMPFS_POSIX_ACL`）。bind `:owner` 在 5.4 上属内核代差限制，非配置问题 |
+| Macvlan support | 可选功能未启用 | 需 `--net=macvlan` 时才用 |
+| IPv6 NAT support | 可选功能未启用 | `--net=nat` 容器为 IPv4 |
+| CPU limit / Process limit | `CFS_BANDWIDTH`/`CGROUP_PIDS` 破坏 kABI → bootloop，刻意关闭 | `--cpus`/`--pids-limit` 被跳过，无碍 |
+
+## 本地准备测试 boot.img
+
+编译产物只有 `Image` 和 AnyKernel3 zip，`fastboot boot` 测试需要带 Magisk ramdisk 的完整 boot.img。本地打包流程（已在 run 50059765432 验证）：
+
+1. **下载编译产物**（gh 已认证时）：
+
+   ```bash
+   gh run download <run_id> -R qq481096767/haydn-droidspaces-kernel
+   ```
+
+2. **准备 Magisk ramdisk 来源**：`magisk_patched-*.img`（手机上 Magisk 修补当前 boot 后拉回本地的文件，包含 root ramdisk）。
+
+3. **重打包**：boot 是 header v3（布局为 header + kernel + ramdisk），直接用 Python 二进制替换内核并修正 `kernel_size` 字段，Magisk ramdisk 原样保留（root 不丢）。脚本见仓库内说明或按以下逻辑：解析原 boot 头部取 `kernel_size`/`ramdisk_size`（偏移 8/12，小端 uint32），ramdisk 起始 = 4096 + kernel_size 按 4096 对齐，输出 = 补丁后 header（仅改 kernel_size）+ 新 Image（按 4096 补零）+ 原样 ramdisk。
+
+   > **坑：Magisk 的 `libmagiskboot.so` 是 bionic 二进制**，在 glibc Linux 主机上直接运行报 exit 127/信号终止，无法用 `magiskboot unpack/repack`；Debian 源的 `android-tools-mkbootimg` 也无安装候选。二进制拼接是本机已验证的替代方案。
+
+4. **测试**：`fastboot boot test-userns-<run_id>.img` 临时启动（不写分区），确认无误后再刷 `boot_b`，A 槽保留可用镜像。
 
 ## 支持机型
 
