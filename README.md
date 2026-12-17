@@ -12,7 +12,20 @@ Xiaomi Redmi K40 Pro (haydn, M2012K11C) 专用内核，开启 Droidspaces 所需
   - Root privileges、Linux version、PID namespace、Mount namespace、UTS namespace、IPC namespace、pivot_root、/proc、/sys、Seccomp —— 全部通过
   - devtmpfs（推荐项）亦已开启
 
-可选项（非必需）保持关闭：Macvlan、IPv6 NAT、CPU limit（CFS_BANDWIDTH）、Process limit（CGROUP_PIDS）、User namespaces。其中 CFS_BANDWIDTH / CGROUP_PIDS 会破坏 kABI 导致 vendor 模块拒载 → bootloop，已在配置片段中明确禁用；USER_NS 关闭符合 Droidspaces 硬化建议。
+可选项（非必需）保持关闭：Macvlan、IPv6 NAT、CPU limit（CFS_BANDWIDTH）、Process limit（CGROUP_PIDS）。其中 CFS_BANDWIDTH / CGROUP_PIDS 会破坏 kABI 导致 vendor 模块拒载 → bootloop，已在配置片段中明确禁用。
+
+### v7.6.0 跟进（本次改动）
+
+[Droidspaces-OSS v7.6.0](https://github.com/ravindu644/Droidspaces-OSS/releases/tag/v7.6.0) 引入非特权容器（user namespace）与 owner-mapped bind mounts，本内核已在 `configs/haydn-droidspaces.fragment` 补齐依赖：
+
+| 配置 | 作用 |
+|------|------|
+| `CONFIG_USER_NS=y` | 非特权容器的硬性前提（stock 为关闭，此前未补）。5.4 上不改变 `struct cred`/`nsproxy` 布局，非 kABI 破坏项 |
+| `CONFIG_TMPFS_XATTR=y`、`CONFIG_TMPFS_POSIX_ACL=y` | owner-mapped bind mounts 的 ACL 路径在 tmpfs 上可用；ext4/f2fs 的 POSIX ACL stock 已开启 |
+
+v7.6.0 其他要点：安装 rootfs 改为 jail 中解包且不执行（安全修复 GHSA-824j-738g-pfpx）；一批非特权容器加固（seccomp filter 强制、:ro bind 全树只读等）。升级 Droidspaces 后需重启一次，且 `pactl load-module` 在容器内已被禁用。
+
+> 待真机验证：刷新内核后，非特权容器创建与 `setfacl` 在 bind mount 目录上的生效情况需在 v7.6.0 上确认。
 
 ## 支持机型
 

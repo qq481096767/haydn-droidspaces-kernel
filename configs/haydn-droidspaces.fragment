@@ -16,10 +16,18 @@ CONFIG_NAMESPACES=y
 CONFIG_PID_NS=y
 CONFIG_UTS_NS=y
 CONFIG_IPC_NS=y
+# Required by DroidSpaces v7.6.0+ for unprivileged containers
+# (user-namespace based). Does not change cred/nsproxy layout on 5.4 - ABI-safe.
+CONFIG_USER_NS=y
 
 # --- Seccomp support (MUST HAVE) ---
 CONFIG_SECCOMP=y
 CONFIG_SECCOMP_FILTER=y
+
+# --- ACL/xattr for owner-mapped bind mounts (v7.6.0 unprivileged mode) ---
+# tmpfs 上 setfacl/getfacl 需要；ext4/f2fs 的 POSIX ACL 已在 stock config 开启
+CONFIG_TMPFS_XATTR=y
+CONFIG_TMPFS_POSIX_ACL=y
 
 # --- Device filesystem support (RECOMMENDED for hardware access) ---
 # NOTE: DEVTMPFS_MOUNT must stay OFF on Android - auto-mounting /dev
