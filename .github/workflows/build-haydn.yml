@@ -2,6 +2,17 @@ name: Build Haydn Kernel for Droidspaces
 
 on:
   workflow_dispatch:
+    inputs:
+      kernel_branch:
+        description: 'LineageOS kernel branch (lineage-23.2 / lineage-24.0)'
+        required: false
+        default: 'lineage-24.0'
+        type: string
+      stock_config:
+        description: 'Stock base config extracted from the matching ROM boot.img'
+        required: false
+        default: 'configs/stock-24.0.config'
+        type: string
   push:
     tags:
       - '*'
@@ -13,6 +24,9 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
+    env:
+      KERNEL_BRANCH: ${{ inputs.kernel_branch || 'lineage-24.0' }}
+      STOCK_CONFIG: ${{ inputs.stock_config || 'configs/stock-24.0.config' }}
 
     steps:
       - name: Checkout repository
@@ -51,7 +65,7 @@ jobs:
 
       - name: Clone LineageOS haydn kernel source
         run: |
-          git clone --depth=1 -b lineage-23.2 \
+          git clone --depth=1 -b "$KERNEL_BRANCH" \
             https://github.com/LineageOS/android_kernel_xiaomi_sm8350.git kernel
           cd kernel
           echo "=== Kernel commit ==="
@@ -91,8 +105,8 @@ jobs:
           # from the stock boot image) as the base. ALL probe-type symbols
           # (CLANG_VERSION, CC_IS_CLANG, LD_IS_LLD, LTO_CLANG, CFI_CLANG,
           # SHADOW_CALL_STACK, THINLTO ...) are already stored as user values
-          # in haydn-stock.config; make uses them directly without re-probing.
-          cp ../configs/haydn-stock.config .config
+          # in the stock config (STOCK_CONFIG); make uses them directly without re-probing.
+          cp "../$STOCK_CONFIG" .config
 
           # Apply Droidspaces options (overrides stock where needed)
           while IFS='=' read -r key val; do
