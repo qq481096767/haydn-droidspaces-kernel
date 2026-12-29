@@ -38,6 +38,14 @@ Droidspaces v7.6.0 **Check Requirements 全部 MUST HAVE [✓]**，其中 **Sand
 | IPv6 NAT support | 可选功能未启用 | `--net=nat` 容器为 IPv4 |
 | CPU limit / Process limit | `CFS_BANDWIDTH`/`CGROUP_PIDS` 破坏 kABI → bootloop，刻意关闭 | `--cpus`/`--pids-limit` 被跳过，无碍 |
 
+### LineageOS 24.0（Android 17）支持
+
+- workflow 已参数化（`kernel_branch` / `stock_config`），默认构建 **lineage-24.0** 分支；
+- `configs/stock-24.0.config` 从 24.0 stock boot 的 IKCONFIG 提取（与 23.2 差异：clang 22 记录值 + 新增 NET_SCH_MULTIQ/TBF/NETEM、CLS_U32_MARK、NET_EMATCH_* 等）；
+- 24.0 原生内核已真机验证：v7.6.0 Check Requirements 全部 MUST HAVE ✓ + Sandboxing (user namespaces) ✓，[✗] 项与 23.2 一致（见上表）。
+
+> **⚠️ 内核与 ROM 版本必须对应**：lineage-23.2 内核刷在 24.0 ROM 上会卡死（vendor 模块 CRC 不匹配），反之亦然。刷入前确认 ROM 版本，选择对应分支的构建产物。
+
 ## 本地准备测试 boot.img
 
 编译产物只有 `Image` 和 AnyKernel3 zip，`fastboot boot` 测试需要带 Magisk ramdisk 的完整 boot.img。本地打包流程（已在 run 50059765432 验证）：
